@@ -39,34 +39,32 @@ export function CommentsSection() {
   const [comments, setComments] = useState<Comment[]>([])
   const [newAuthor, setNewAuthor] = useState("")
   const [newComment, setNewComment] = useState("")
-  const [isLoaded, setIsLoaded] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
 
-  // Load comments from localStorage on mount
+  // Fetch comments from Vercel KV via API
   useEffect(() => {
-    const savedComments = localStorage.getItem("agroai-comments")
-    if (savedComments) {
+    async function fetchComments() {
       try {
-        const parsed = JSON.parse(savedComments)
-        // Convert string timestamps back to Date objects if needed, 
-        // or just store as strings. For display, we'll handle both.
-        setComments(parsed)
-      } catch (e) {
+        const response = await fetch("/api/comments")
+        if (response.ok) {
+          const data = await response.json()
+          if (data.length > 0) {
+            setComments(data)
+          } else {
+            setComments(INITIAL_COMMENTS)
+          }
+        }
+      } catch (error) {
+        console.error("Yorumlar yüklenirken hata oluştu:", error)
         setComments(INITIAL_COMMENTS)
+      } finally {
+        setIsLoading(false)
       }
-    } else {
-      setComments(INITIAL_COMMENTS)
     }
-    setIsLoaded(true)
+    fetchComments()
   }, [])
 
-  // Save comments to localStorage whenever they change
-  useEffect(() => {
-    if (isLoaded) {
-      localStorage.setItem("agroai-comments", JSON.stringify(comments))
-    }
-  }, [comments, isLoaded])
-
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (newAuthor.trim() && newComment.trim()) {
       const nextComment: Comment = {
         id: Date.now().toString(),
@@ -74,9 +72,29 @@ export function CommentsSection() {
         text: newComment.trim(),
         timestamp: new Date(),
       }
+
+      // Optimistic update
+      const previousComments = [...comments]
       setComments([nextComment, ...comments])
       setNewAuthor("")
       setNewComment("")
+
+      try {
+        const response = await fetch("/api/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(nextComment),
+        })
+
+        if (!response.ok) {
+          throw new Error("Kaydetme başarısız")
+        }
+      } catch (error) {
+        console.error("Yorum kaydedilemedi:", error)
+        // Rollback on error
+        setComments(previousComments)
+        alert("Yorum kaydedilemedi, lütfen tekrar deneyin.")
+      }
     }
   }
 
