@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { MessageSquare, Send, User, Clock } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -11,50 +11,77 @@ interface Comment {
   id: string
   author: string
   text: string
-  timestamp: Date
+  timestamp: string | Date
 }
 
+const INITIAL_COMMENTS: Comment[] = [
+  {
+    id: "1",
+    author: "Dr. Mehmet Yılmaz",
+    text: "Buğday tarlası için 28-28 gübresi önerisi çok isabetli oldu. Verim %15 arttı.",
+    timestamp: new Date(2026, 1, 28),
+  },
+  {
+    id: "2",
+    author: "Ayşe Kaya",
+    text: "Adana'da pamuk ekimi için DAP önerisi yapıldı ve sonuçlar mükemmeldi. Tahmin modeli çok başarılı!",
+    timestamp: new Date(2026, 2, 1),
+  },
+  {
+    id: "3",
+    author: "Ahmet Demir",
+    text: "Toprak analizi sonuçlarıyla birlikte kullanınca çok daha doğru sonuçlar alınıyor. Tavsiye ederim.",
+    timestamp: new Date(2026, 2, 3),
+  },
+]
+
 export function CommentsSection() {
-  const [comments, setComments] = useState<Comment[]>([
-    {
-      id: "1",
-      author: "Dr. Mehmet Yılmaz",
-      text: "Buğday tarlası için 28-28 gübresi önerisi çok isabetli oldu. Verim %15 arttı.",
-      timestamp: new Date(2026, 1, 28),
-    },
-    {
-      id: "2",
-      author: "Ayşe Kaya",
-      text: "Adana'da pamuk ekimi için DAP önerisi yapıldı ve sonuçlar mükemmeldi. Tahmin modeli çok başarılı!",
-      timestamp: new Date(2026, 2, 1),
-    },
-    {
-      id: "3",
-      author: "Ahmet Demir",
-      text: "Toprak analizi sonuçlarıyla birlikte kullanınca çok daha doğru sonuçlar alınıyor. Tavsiye ederim.",
-      timestamp: new Date(2026, 2, 3),
-    },
-  ])
+  const [comments, setComments] = useState<Comment[]>([])
   const [newAuthor, setNewAuthor] = useState("")
   const [newComment, setNewComment] = useState("")
+  const [isLoaded, setIsLoaded] = useState(false)
+
+  // Load comments from localStorage on mount
+  useEffect(() => {
+    const savedComments = localStorage.getItem("agroai-comments")
+    if (savedComments) {
+      try {
+        const parsed = JSON.parse(savedComments)
+        // Convert string timestamps back to Date objects if needed, 
+        // or just store as strings. For display, we'll handle both.
+        setComments(parsed)
+      } catch (e) {
+        setComments(INITIAL_COMMENTS)
+      }
+    } else {
+      setComments(INITIAL_COMMENTS)
+    }
+    setIsLoaded(true)
+  }, [])
+
+  // Save comments to localStorage whenever they change
+  useEffect(() => {
+    if (isLoaded) {
+      localStorage.setItem("agroai-comments", JSON.stringify(comments))
+    }
+  }, [comments, isLoaded])
 
   const handleSubmit = () => {
     if (newAuthor.trim() && newComment.trim()) {
-      setComments([
-        {
-          id: Date.now().toString(),
-          author: newAuthor.trim(),
-          text: newComment.trim(),
-          timestamp: new Date(),
-        },
-        ...comments,
-      ])
+      const nextComment: Comment = {
+        id: Date.now().toString(),
+        author: newAuthor.trim(),
+        text: newComment.trim(),
+        timestamp: new Date(),
+      }
+      setComments([nextComment, ...comments])
       setNewAuthor("")
       setNewComment("")
     }
   }
 
-  const formatDate = (date: Date) => {
+  const formatDate = (dateValue: string | Date) => {
+    const date = typeof dateValue === "string" ? new Date(dateValue) : dateValue
     return date.toLocaleDateString("tr-TR", {
       day: "numeric",
       month: "long",
